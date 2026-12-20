@@ -15,6 +15,8 @@
  */
 #include <stratosphere.hpp>
 #include "mcmitm_config.hpp"
+#include "controllers/controller_management.hpp"
+#include <charconv>
 
 namespace ams::mitm {
 
@@ -80,6 +82,22 @@ namespace ams::mitm {
             *out = address;
         }
 
+        // Accept the 12 hex digits used for the controller's SD directory.
+        void ParseJoyConProfile(const char *name, const char *value) {
+            bluetooth::Address address{};
+            if (std::strlen(name) != 2 * sizeof(address.address))
+                return;
+            for (auto &byte : address.address) {
+                const auto result = std::from_chars(name, name + 2, byte, 16);
+                if (result.ec != std::errc{} || result.ptr != name + 2)
+                    return;
+                name += 2;
+            }
+
+            if (strcasecmp(value, "left") == 0 || strcasecmp(value, "right") == 0)
+                controller::SetInitialEmulatedProfile(address, strcasecmp(value, "left") == 0);
+        }
+
         int ConfigIniHandler(void *user, const char *section, const char *name, const char *value) {
             auto config = reinterpret_cast<MissionControlConfig *>(user);
 
@@ -91,6 +109,8 @@ namespace ams::mitm {
                 } else if (strcasecmp(name, "enable_button_combos") == 0) {
                     ParseBoolean(value, &config->general.enable_button_combos);
                 }
+            } else if (strcasecmp(section, "joycon") == 0) {
+                ParseJoyConProfile(name, value);
             } else if (strcasecmp(section, "bluetooth") == 0) {
                 if (strcasecmp(name, "host_name") == 0) {
                     std::strncpy(config->bluetooth.host_name, value, sizeof(config->bluetooth.host_name));

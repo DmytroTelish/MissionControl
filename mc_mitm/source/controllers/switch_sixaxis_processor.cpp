@@ -14,6 +14,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "switch_sixaxis_processor.hpp"
+#include "joycon.hpp"
 
 namespace ams::controller {
 
@@ -56,6 +57,12 @@ namespace ams::controller {
     }
 
     void SwitchSixAxisProcessor::Update(Vec3d accel, Vec3d gyro) {
+        const bool left = m_device_type == SwitchDevices::JoyConLeft.device_type;
+        if (left || m_device_type == SwitchDevices::JoyConRight.device_type) {
+            accel = joycon::RotateMotion(accel, left);
+            gyro = joycon::RotateMotion(gyro, left);
+        }
+
         switch (m_mode) {
             case SwitchImuSensorSleepMode::Inactive:
                 return;

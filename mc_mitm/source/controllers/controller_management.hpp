@@ -91,7 +91,8 @@ namespace ams::controller {
     bool IsAllowedDeviceClass(const bluetooth::DeviceClass *cod);
     bool IsOfficialSwitchControllerName(const std::string& name);
     const SwitchDeviceInfo &GetEmulatedDeviceInfo(bluetooth::Address address);
-    void CycleDualsenseProfile(bluetooth::Address address);
+    void SetInitialEmulatedProfile(bluetooth::Address address, bool left);
+    void CycleEmulatedProfile(bluetooth::Address address);
 
     void AttachHandler(bluetooth::Address address);
     void RemoveHandler(bluetooth::Address address);

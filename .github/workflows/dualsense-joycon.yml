@@ -1,4 +1,4 @@
-name: Build DualSense Joy-Con package
+name: Build MissionControl Joy-Con package
 
 on:
   push:
@@ -22,8 +22,8 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           make -C lib/libnx/nx -j4 install
-          make mcmitm_version.cpp
-          make -j4 dist
+          make GIT_BRANCH=joycon mcmitm_version.cpp
+          make -j4 GIT_BRANCH=joycon dist
           unzip -tq dist/MissionControl-*.zip
           sha256sum dist/MissionControl-*.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

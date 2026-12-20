@@ -15,13 +15,15 @@
  */
 #include "emulated_switch_controller.hpp"
 #include "../mcmitm_config.hpp"
+#include "controller_management.hpp"
 
 namespace ams::controller {
 
     EmulatedSwitchController::EmulatedSwitchController(bluetooth::Address address, HardwareID id) : SwitchController(address, id)
-    , m_device_info(SwitchDevices::ProController)
+    , m_device_info(GetEmulatedDeviceInfo(address))
     , m_latency_timer(0)
     , m_input_report_mode(SwitchHidReportId::BasicInputReport)
+    , m_sixaxis_processor(m_device_info)
     , m_vibration_processor(this)
     , m_hid_command_processor(this)
     , m_ext_grip_command_processor(this) {
@@ -56,13 +58,17 @@ namespace ams::controller {
     }
 
     size_t EmulatedSwitchController::FillInputReport(u8 *report_buffer, size_t size) {
+        if (m_enable_button_combos && m_mode_switch.Update(m_buttons, os::ConvertToTimeSpan(os::GetSystemTick()).GetMilliSeconds())) {
+            CycleEmulatedProfile(m_address);
+        }
+
         switch (m_input_report_mode) {
             case SwitchHidReportId::BasicInputReport:
                 return this->FillBasicInputReport(report_buffer, size);
             case SwitchHidReportId::McuInputReport:
-                return this->FillMcuInputReport(report_buffer, size);
+                return this->FillMcuInputReport(report_buffer, size, true);
             case SwitchHidReportId::AttachmentInputReport:
-                return this->FillAttachmentInputReport(report_buffer, size);
+                return this->FillAttachmentInputReport(report_buffer, size, true);
             case SwitchHidReportId::GenericInputReport:
                 return this->FillGenericInputReport(report_buffer, size);
             default:
@@ -70,17 +76,35 @@ namespace ams::controller {
         }
     }
 
+    EmulatedSwitchController::ReportControls EmulatedSwitchController::GetReportControls(bool apply_combos) const {
+        // Some drivers update only the changed controls. Keep their state in
+        // Pro coordinates and project a copy for every stream and reply.
+        ReportControls controls{m_buttons, m_left_stick, m_right_stick};
+        if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
+            joycon::MapHorizontal(m_device_info.device_type == SwitchDevices::JoyConLeft.device_type,
+                                  controls.buttons, controls.left, controls.right);
+        } else if (apply_combos) {
+            controls.buttons = this->GetButtonsWithCombos();
+        }
+        return controls;
+    }
+
+    void EmulatedSwitchController::FillReportHeader(auto *report, bool apply_combos) {
+        const auto [buttons, left, right] = this->GetReportControls(apply_combos);
+        report->latency_timer      = m_latency_timer++;
+        report->power_info         = m_power_info.GetState();
+        report->buttons            = buttons.GetState();
+        report->left_analog_stick  = left.GetState();
+        report->right_analog_stick = right.GetState();
+        report->motor_status       = m_motor_status.GetState();
+    }
+
     size_t EmulatedSwitchController::FillCommandInputReport(u8 *report_buffer, size_t size) {
         AMS_ASSERT(size >= sizeof(SwitchHidCommandInputReport)); AMS_UNUSED(size);
 
         auto command_report = reinterpret_cast<SwitchHidCommandInputReport *>(report_buffer);
-        command_report->report_id          = SwitchHidReportId::CommandInputReport;
-        command_report->latency_timer      = m_latency_timer++;
-        command_report->power_info         = m_power_info.GetState();
-        command_report->buttons            = m_buttons.GetState();
-        command_report->left_analog_stick  = m_left_stick.GetState();
-        command_report->right_analog_stick = m_right_stick.GetState();
-        command_report->motor_status       = m_motor_status.GetState();
+        command_report->report_id = SwitchHidReportId::CommandInputReport;
+        this->FillReportHeader(command_report);
 
         command_report->command_response = m_hid_command_processor.GetResponse();
 
@@ -91,13 +115,8 @@ namespace ams::controller {
         AMS_ASSERT(size >= sizeof(SwitchMcuUpdateInputReport)); AMS_UNUSED(size);
 
         auto mcu_update_report = reinterpret_cast<SwitchMcuUpdateInputReport *>(report_buffer);
-        mcu_update_report->report_id          = SwitchHidReportId::McuUpdateInputReport;
-        mcu_update_report->latency_timer      = m_latency_timer++;
-        mcu_update_report->power_info         = m_power_info.GetState();
-        mcu_update_report->buttons            = m_buttons.GetState();
-        mcu_update_report->left_analog_stick  = m_left_stick.GetState();
-        mcu_update_report->right_analog_stick = m_right_stick.GetState();
-        mcu_update_report->motor_status       = m_motor_status.GetState();
+        mcu_update_report->report_id = SwitchHidReportId::McuUpdateInputReport;
+        this->FillReportHeader(mcu_update_report);
 
         std::memset(&mcu_update_report->mcu_updata_data, 0, sizeof(mcu_update_report->mcu_updata_data));
 
@@ -108,30 +127,20 @@ namespace ams::controller {
         AMS_ASSERT(size >= sizeof(SwitchHidBasicInputReport)); AMS_UNUSED(size);
 
         auto basic_report = reinterpret_cast<SwitchHidBasicInputReport *>(report_buffer);
-        basic_report->report_id          = SwitchHidReportId::BasicInputReport;
-        basic_report->latency_timer      = m_latency_timer++;
-        basic_report->power_info         = m_power_info.GetState();
-        basic_report->buttons            = m_buttons.GetState();
-        basic_report->left_analog_stick  = m_left_stick.GetState();
-        basic_report->right_analog_stick = m_right_stick.GetState();
-        basic_report->motor_status       = m_motor_status.GetState();
+        basic_report->report_id = SwitchHidReportId::BasicInputReport;
+        this->FillReportHeader(basic_report, true);
 
         basic_report->motion_data = m_sixaxis_processor.GetState();
 
         return sizeof(SwitchHidBasicInputReport);
     }
 
-    size_t EmulatedSwitchController::FillMcuInputReport(u8 *report_buffer, size_t size) {
+    size_t EmulatedSwitchController::FillMcuInputReport(u8 *report_buffer, size_t size, bool apply_combos) {
         AMS_ASSERT(size >= sizeof(SwitchHidMcuInputReport)); AMS_UNUSED(size);
 
         auto mcu_report = reinterpret_cast<SwitchHidMcuInputReport *>(report_buffer);
-        mcu_report->report_id          = SwitchHidReportId::McuInputReport;
-        mcu_report->latency_timer      = m_latency_timer++;
-        mcu_report->power_info         = m_power_info.GetState();
-        mcu_report->buttons            = m_buttons.GetState();
-        mcu_report->left_analog_stick  = m_left_stick.GetState();
-        mcu_report->right_analog_stick = m_right_stick.GetState();
-        mcu_report->motor_status       = m_motor_status.GetState();
+        mcu_report->report_id = SwitchHidReportId::McuInputReport;
+        this->FillReportHeader(mcu_report, apply_combos);
 
         mcu_report->motion_data = m_sixaxis_processor.GetState();
 
@@ -140,17 +149,12 @@ namespace ams::controller {
         return sizeof(SwitchHidMcuInputReport);
     }
 
-    size_t EmulatedSwitchController::FillAttachmentInputReport(u8 *report_buffer, size_t size) {
+    size_t EmulatedSwitchController::FillAttachmentInputReport(u8 *report_buffer, size_t size, bool apply_combos) {
         AMS_ASSERT(size >= sizeof(SwitchHidAttachmentInputReport)); AMS_UNUSED(size);
 
         auto attachment_report = reinterpret_cast<SwitchHidAttachmentInputReport *>(report_buffer);
-        attachment_report->report_id          = SwitchHidReportId::AttachmentInputReport;
-        attachment_report->latency_timer      = m_latency_timer++;
-        attachment_report->power_info         = m_power_info.GetState();
-        attachment_report->buttons            = m_buttons.GetState();
-        attachment_report->left_analog_stick  = m_left_stick.GetState();
-        attachment_report->right_analog_stick = m_right_stick.GetState();
-        attachment_report->motor_status       = m_motor_status.GetState();
+        attachment_report->report_id = SwitchHidReportId::AttachmentInputReport;
+        this->FillReportHeader(attachment_report, apply_combos);
 
         attachment_report->motion_data = m_sixaxis_processor.GetState();
 
@@ -163,9 +167,14 @@ namespace ams::controller {
         AMS_ASSERT(size >= sizeof(SwitchHidGenericInputReport)); AMS_UNUSED(size);
 
         auto generic_report = reinterpret_cast<SwitchHidGenericInputReport *>(report_buffer);
+        *generic_report = {};
         generic_report->report_id = SwitchHidReportId::GenericInputReport;
+        generic_report->stick_hat_data.direction = 8;
 
-        // Todo: convert pad data to generic report format
+        // The generic report currently supports only the analog sticks.
+        const auto controls = this->GetReportControls(false);
+        generic_report->left_analog_stick = {controls.left.GetX(), controls.left.GetY()};
+        generic_report->right_analog_stick = {controls.right.GetX(), controls.right.GetY()};
 
         return sizeof(SwitchHidGenericInputReport);
     }
@@ -229,7 +238,7 @@ namespace ams::controller {
         // Todo: process mcu update data
 
         u8 input_report[sizeof(SwitchMcuUpdateInputReport)];
-        size = this->FillAttachmentInputReport(input_report, sizeof(input_report));
+        size = this->FillMcuUpdateInputReport(input_report, sizeof(input_report));
         R_TRY(this->InjectInputReport(input_report, size));
 
         R_SUCCEED();

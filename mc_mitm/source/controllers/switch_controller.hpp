@@ -65,6 +65,7 @@ namespace ams::controller {
 
             virtual void ParseInputReport(const u8 *report_buffer, size_t size);
             virtual size_t FillInputReport(u8 *report_buffer, size_t size) { AMS_UNUSED(report_buffer, size); return 0; }
+            SwitchButtons GetButtonsWithCombos() const;
             void ModifyInputReport(u8 *report_buffer, size_t size);
 
         private:

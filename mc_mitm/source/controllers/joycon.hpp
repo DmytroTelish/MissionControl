@@ -4,7 +4,7 @@
 #include "switch_buttons.hpp"
 #include "switch_device_info.hpp"
 
-namespace ams::controller::dualsense {
+namespace ams::controller::joycon {
 
     constexpr const SwitchDeviceInfo &NextProfile(const SwitchDeviceInfo &current) {
         if (current.device_type == SwitchDevices::ProController.device_type)
@@ -18,27 +18,32 @@ namespace ams::controller::dualsense {
         private:
             static constexpr s64 HoldTimeMs = 1500;
             s64 m_started_ms = -1;
+            SwitchButtons m_held;
             bool m_armed = false;
 
         public:
             constexpr bool Update(SwitchButtons buttons, s64 now_ms) {
                 constexpr auto sticks = SwitchButton::StickL | SwitchButton::StickR;
-                if (!buttons.Any(sticks))
-                    m_armed = true;
+                constexpr auto alternate = SwitchButton::L | SwitchButton::R | SwitchButton::A | SwitchButton::B;
 
-                // Require a release after connecting and after each change.
-                if (!m_armed || buttons != sticks) {
-                    m_started_ms = -1;
-                    return false;
+                // Edge-only controllers may not send another report until release.
+                // Only accept the same chord or a clean release of its buttons.
+                const bool held = m_held.Any() && m_held.All(buttons) && now_ms - m_started_ms >= HoldTimeMs;
+                if (buttons != m_held) {
+                    m_held.Reset();
+                    if (m_armed && (buttons == sticks || buttons == alternate)) {
+                        m_held = buttons;
+                        m_started_ms = now_ms;
+                    }
                 }
-                if (m_started_ms < 0)
-                    m_started_ms = now_ms;
-                if (now_ms - m_started_ms < HoldTimeMs)
-                    return false;
 
-                m_armed = false;
-                m_started_ms = -1;
-                return true;
+                if (held) {
+                    m_held.Reset();
+                    m_armed = false;
+                }
+                if (!buttons.Any(sticks | alternate))
+                    m_armed = true;
+                return held;
             }
     };
 
@@ -67,12 +72,13 @@ namespace ams::controller::dualsense {
             if (source.Test(Button::Up))    left_stick.SetY(max);
         }
 
-        buttons.Assign(left ? Button::LeftSL : Button::RightSL, source.Test(Button::L));
-        buttons.Assign(left ? Button::LeftSR : Button::RightSR, source.Test(Button::R));
+        const bool join = source.All(Button::Minus | Button::Plus);
+        buttons.Assign(left ? Button::LeftSL : Button::RightSL, join || source.Test(Button::L));
+        buttons.Assign(left ? Button::LeftSR : Button::RightSR, join || source.Test(Button::R));
         buttons.Assign(left ? Button::L : Button::R, source.Test(Button::ZL));
         buttons.Assign(left ? Button::ZL : Button::ZR, source.Test(Button::ZR));
         buttons.Assign(left ? Button::StickL : Button::StickR, source.Test(Button::StickL));
-        buttons.Assign(left ? Button::Minus : Button::Plus, source.Any(Button::Minus | Button::Plus));
+        buttons.Assign(left ? Button::Minus : Button::Plus, !join && source.Any(Button::Minus | Button::Plus));
 
         // Project the face-button diamond and stick into the upright wire layout.
         if (left) {

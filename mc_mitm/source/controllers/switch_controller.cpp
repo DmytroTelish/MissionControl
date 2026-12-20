@@ -69,11 +69,11 @@ namespace ams::controller {
         if (new_size) {
             report_size = new_size;
         } else {
+            // Native reports need post-processing. Emulated ones are already
+            // formatted for their selected profile, including command replies.
             std::memcpy(report_buffer, report_data, report_size);
+            this->ModifyInputReport(report_buffer, report_size);
         }
-
-        /* Apply modifications to the input report buffer. */
-        this->ModifyInputReport(report_buffer, report_size);
 
         /* Write modified report into input buffer. */
         bluetooth::hid::report::WriteHidDataReport(m_address, report_buffer, report_size);
@@ -218,18 +218,22 @@ namespace ams::controller {
         }
     }
 
-    void SwitchController::ModifyInputReport(u8 *report_buffer, size_t size) {
-        AMS_UNUSED(size);
-
-        /* Apply modifications to the current inputs. */
+    SwitchButtons SwitchController::GetButtonsWithCombos() const {
         SwitchButtons buttons = m_buttons;
-        SwitchAnalogStick left_stick = m_left_stick;
-        SwitchAnalogStick right_stick = m_right_stick;
-
         if (m_enable_button_combos) {
             buttons.ApplyCombo(SwitchButton::Home,    DefaultHomeButtonCombo);
             buttons.ApplyCombo(SwitchButton::Capture, DefaultCaptureButtonCombo);
         }
+
+        return buttons;
+    }
+
+    void SwitchController::ModifyInputReport(u8 *report_buffer, size_t size) {
+        AMS_UNUSED(size);
+
+        SwitchButtons buttons = this->GetButtonsWithCombos();
+        SwitchAnalogStick left_stick = m_left_stick;
+        SwitchAnalogStick right_stick = m_right_stick;
 
         /* Overwrite report components we wish to modify. */
         auto report_id = static_cast<SwitchHidReportId>(report_buffer[0]);

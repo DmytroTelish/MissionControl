@@ -16,6 +16,7 @@
 #pragma once
 #include <stratosphere.hpp>
 #include "switch_sixaxis_types.hpp"
+#include "switch_device_info.hpp"
 
 namespace ams::controller {
 
@@ -29,6 +30,7 @@ namespace ams::controller {
             static constexpr GyroSensitivity DefaultGyroSensitivity = GyroSensitivity_2000Dps;
 
         private:
+            const u8 m_device_type;
             SwitchImuSensorSleepMode m_mode;
             AccelSensitivity m_accel_sensitivity;
             GyroSensitivity m_gyro_sensitivity;
@@ -39,7 +41,12 @@ namespace ams::controller {
             os::Tick m_previous_tick;
 
         public:
-            constexpr SwitchSixAxisProcessor() : m_mode(SwitchImuSensorSleepMode::Inactive), m_accel_sensitivity(DefaultAccelSensitivity), m_gyro_sensitivity(DefaultGyroSensitivity), m_motion_data{} { }
+            constexpr explicit SwitchSixAxisProcessor(const SwitchDeviceInfo &device = SwitchDevices::ProController)
+            : m_device_type(device.device_type)
+            , m_mode(SwitchImuSensorSleepMode::Inactive)
+            , m_accel_sensitivity(DefaultAccelSensitivity)
+            , m_gyro_sensitivity(DefaultGyroSensitivity)
+            , m_motion_data{} { }
 
         public:
             constexpr SwitchMotionData GetState() const {

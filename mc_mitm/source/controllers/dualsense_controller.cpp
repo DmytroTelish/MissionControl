@@ -14,7 +14,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "dualsense_controller.hpp"
-#include "controller_management.hpp"
 #include "../mcmitm_config.hpp"
 #include <stratosphere.hpp>
 
@@ -81,18 +80,6 @@ namespace ams::controller {
 
         constexpr u32 CrcSeed = 0x8C36CCAE; // CRC32 of {0xa2, 0x31} bytes at beginning of output report
 
-    }
-
-    DualsenseController::DualsenseController(bluetooth::Address address, HardwareID id) : EmulatedSwitchController(address, id)
-    , m_led_flags(0)
-    , m_lightbar_colour({0, 0, 0})
-    , m_lightbar_brightness(0)
-    , m_rumble_state({0, 0}) {
-        m_device_info = GetEmulatedDeviceInfo(address);
-        // The left Joy-Con uses D-pad bits for face buttons. Applying Pro
-        // shortcuts after rotation would turn Minus + a face button into Home.
-        if (m_device_info.device_type != SwitchDevices::ProController.device_type)
-            m_enable_button_combos = false;
     }
 
     Result DualsenseController::Initialize() {
@@ -182,15 +169,6 @@ namespace ams::controller {
                 break;
             default:
                 return;
-        }
-
-        if (mitm::GetGlobalConfig()->general.enable_button_combos &&
-            m_mode_switch.Update(m_buttons, os::ConvertToTimeSpan(os::GetSystemTick()).GetMilliSeconds())) {
-            CycleDualsenseProfile(m_address);
-        }
-        if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
-            dualsense::MapHorizontal(m_device_info.device_type == SwitchDevices::JoyConLeft.device_type,
-                                     m_buttons, m_left_stick, m_right_stick);
         }
     }
 
@@ -304,11 +282,6 @@ namespace ams::controller {
             .z =  (src->input0x31.vel_y - m_motion_calibration.gyro.yaw_bias)   / (float(m_motion_calibration.gyro.yaw_max   - m_motion_calibration.gyro.yaw_bias)   / m_motion_calibration.gyro.speed_max)
         };
 
-        if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
-            const bool left = m_device_info.device_type == SwitchDevices::JoyConLeft.device_type;
-            accel = dualsense::RotateMotion(accel, left);
-            gyro = dualsense::RotateMotion(gyro, left);
-        }
         m_sixaxis_processor.Update(accel, gyro);
     }
 

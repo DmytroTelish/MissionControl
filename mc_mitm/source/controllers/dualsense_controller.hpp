@@ -15,7 +15,6 @@
  */
 #pragma once
 #include "emulated_switch_controller.hpp"
-#include "dualsense_joycon.hpp"
 
 namespace ams::controller {
 
@@ -155,7 +154,11 @@ namespace ams::controller {
                 {0x054c, 0x0df2}    // Sony Dualsense Edge Controller
             };
 
-            DualsenseController(bluetooth::Address address, HardwareID id);
+            DualsenseController(bluetooth::Address address, HardwareID id) : EmulatedSwitchController(address, id)
+            , m_led_flags(0)
+            , m_lightbar_colour({0, 0, 0})
+            , m_lightbar_brightness(0)
+            , m_rumble_state({0, 0}) { }
 
             virtual Result Initialize() override;
             virtual Result SetVibration(const SwitchMotorData *motor_data) override;
@@ -173,7 +176,6 @@ namespace ams::controller {
             Result GetCalibrationData(DualsenseImuCalibrationData *calibration);
             Result PushRumbleLedState();
 
-            dualsense::ModeSwitch m_mode_switch;
             std::atomic<bool> m_initialized = false;
             u8 m_feature_flags0 = 0;
             u8 m_feature_flags1 = 0;

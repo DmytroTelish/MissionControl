@@ -15,7 +15,7 @@
  */
 #pragma once
 #include "switch_controller.hpp"
-#include "switch_device_info.hpp"
+#include "joycon.hpp"
 #include "switch_sixaxis_processor.hpp"
 #include "switch_vibration_processor.hpp"
 #include "switch_hid_command_processor.hpp"
@@ -48,13 +48,21 @@ namespace ams::controller {
             virtual Result CancelVibration() { R_SUCCEED(); }
             virtual Result SetPlayerLed(SwitchPlayerNumber player_number) { AMS_UNUSED(player_number); R_SUCCEED(); }
 
-            virtual size_t FillInputReport(u8 *report_buffer, size_t size) override;
+            virtual size_t FillInputReport(u8 *report_buffer, size_t size) override final;
 
+            struct ReportControls {
+                SwitchButtons buttons;
+                SwitchAnalogStick left;
+                SwitchAnalogStick right;
+            };
+
+            ReportControls GetReportControls(bool apply_combos) const;
+            void FillReportHeader(auto *report, bool apply_combos = false);
             size_t FillCommandInputReport(u8 *report_buffer, size_t size);
             size_t FillMcuUpdateInputReport(u8 *report_buffer, size_t size);
             size_t FillBasicInputReport(u8 *report_buffer, size_t size);
-            size_t FillMcuInputReport(u8 *report_buffer, size_t size);
-            size_t FillAttachmentInputReport(u8 *report_buffer, size_t size);
+            size_t FillMcuInputReport(u8 *report_buffer, size_t size, bool apply_combos = false);
+            size_t FillAttachmentInputReport(u8 *report_buffer, size_t size, bool apply_combos = false);
             size_t FillGenericInputReport(u8 *report_buffer, size_t size);
             size_t FillExtGripInputReport(u8 *report_buffer, size_t size);
 
@@ -66,7 +74,8 @@ namespace ams::controller {
             Result HandleExtGripOutputReport(const u8 *report_buffer, size_t size);
 
         protected:
-            SwitchDeviceInfo m_device_info;
+            const SwitchDeviceInfo m_device_info;
+            joycon::ModeSwitch m_mode_switch;
 
             u8 m_latency_timer;
             SwitchPowerInfo m_power_info;
