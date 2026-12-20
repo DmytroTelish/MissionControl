@@ -8,6 +8,10 @@ using namespace ams::controller;
 using namespace ams::controller::joycon;
 using B = SwitchButton;
 
+// In several HID layouts the first stick starts immediately after the report ID.
+static_assert(alignof(AnalogStick<u16>) == 1 && sizeof(AnalogStick<u16>) == 4);
+static_assert(alignof(AnalogStick<s16>) == 1 && sizeof(AnalogStick<s16>) == 4);
+
 void CheckShortcut(SwitchButtons chord) {
     ModeSwitch shortcut;
     assert(!shortcut.Update(chord, 0)); // Already pressed on connection

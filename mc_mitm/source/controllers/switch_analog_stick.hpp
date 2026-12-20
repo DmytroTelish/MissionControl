@@ -25,6 +25,7 @@ namespace ams::controller {
         T y;
     };
 
+    // Raw HID fields can start at odd offsets even for 16-bit axes.
     template <std::integral T>
     struct AnalogStick {
         T x;
@@ -34,7 +35,7 @@ namespace ams::controller {
         constexpr T GetY() const { return y; }
         constexpr T GetXInverted() const { return ~x; }
         constexpr T GetYInverted() const { return ~y; }
-    };
+    } PACKED;
 
     using SwitchAnalogStickType = utils::BitPackedPair;
 
