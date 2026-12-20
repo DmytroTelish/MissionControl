@@ -39,9 +39,11 @@ namespace ams::controller {
         static constexpr SwitchDeviceInfo JoyConLeft = {
             .bt_firmware    = { 0x04, 0x19 },
             .device_type    = 0x01,
-            .device_name    = "JoyCon (L)",
+            .device_name    = "Joy-Con (L)",
             .vendor_id      = 0x057E,
             .product_id     = 0x2006,
+            .unk            = 0x02,
+            .sensor_type    = 0x01,
             .format_version = 0x01
         };
 
@@ -49,9 +51,11 @@ namespace ams::controller {
             .bt_firmware    = { 0x04, 0x19 },
             .mcu_firmware   = { 0x08, 0x1B },
             .device_type    = 0x02,
-            .device_name    = "JoyCon (R)",
+            .device_name    = "Joy-Con (R)",
             .vendor_id      = 0x057E,
             .product_id     = 0x2007,
+            .unk            = 0x02,
+            .sensor_type    = 0x01,
             .format_version = 0x01
         };
 

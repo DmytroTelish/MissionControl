@@ -43,6 +43,49 @@ namespace ams::controller {
         constinit os::SdkMutex g_controller_lock;
         std::vector<std::shared_ptr<SwitchController>> g_controllers;
 
+        // Keep selections across Bluetooth reconnects, scoped to this boot.
+        struct JoyConSelection {
+            bluetooth::Address address;
+            const SwitchDeviceInfo *profile;
+        };
+        constinit JoyConSelection g_joycon_selections[16] = {};
+        constinit os::SdkMutex g_selection_lock;
+
+        JoyConSelection *FindSelection(bluetooth::Address address) {
+            for (auto &entry : g_joycon_selections) {
+                if (entry.profile && utils::BluetoothAddressCompare(entry.address, address))
+                    return &entry;
+            }
+            return nullptr;
+        }
+
+    }
+
+    const SwitchDeviceInfo &GetEmulatedDeviceInfo(bluetooth::Address address) {
+        std::scoped_lock lk(g_selection_lock);
+        auto entry = FindSelection(address);
+        return entry ? *entry->profile : SwitchDevices::ProController;
+    }
+
+    void CycleDualsenseProfile(bluetooth::Address address) {
+        std::scoped_lock lk(g_selection_lock);
+        auto entry = FindSelection(address);
+        if (!entry) {
+            for (auto &slot : g_joycon_selections) {
+                if (!slot.profile) {
+                    entry = &slot;
+                    break;
+                }
+            }
+        }
+
+        // The console negotiates identity on connect. Keep the current handler
+        // immutable and let the normal connection path construct its successor.
+        if (entry && R_SUCCEEDED(btdrvCloseHidConnection(address))) {
+            const auto &current = entry->profile ? *entry->profile : SwitchDevices::ProController;
+            const auto &next = dualsense::NextProfile(current);
+            *entry = {address, &next == &SwitchDevices::ProController ? nullptr : &next};
+        }
     }
 
     ControllerType Identify(const bluetooth::DevicesSettings *device) {

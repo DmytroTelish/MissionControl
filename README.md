@@ -14,6 +14,19 @@
 
 Use controllers from other consoles natively on your Nintendo Switch via Bluetooth. No dongles or other external hardware neccessary.
 
+### Experimental DualSense Joy-Con mode
+
+This fork adds sideways single Joy-Con input for DualSense and DualSense Edge on top of MissionControl 0.16.2. On Switch firmware 23.6.0, use Atmosphère 1.12.3 or later. Console testing is still needed, particularly for motion minigames.
+
+1. Download the ZIP from a successful [Joy-Con branch build](https://github.com/DmytroTelish/MissionControl/actions/workflows/dualsense-joycon.yml?query=branch%3Adualsense-joycon). Extract it to the SD card root, merge the folders and reboot.
+2. Connect the controller normally and open **Controllers → Change Grip/Order**. Each controller starts in Pro mode after a console reboot.
+3. Hold **L3 + R3** together for 1.5 seconds with the other buttons released. When the controller disconnects, release both sticks and press **PS** to reconnect. Each hold advances one step through **Pro → Right Joy-Con → Left Joy-Con → Pro**. The choice lasts across reconnects until you reboot. The shortcut requires `enable_button_combos=true` (the default).
+4. In either Joy-Con mode, press **L1 + R1** together for **SL + SR** to join as one player. If the console offers a controller firmware update, decline it.
+
+Hold the DualSense normally. Use the left stick or D-pad to move. Face buttons keep their positions, L2 and R2 operate the two outer shoulder buttons, and either Create or Options operates the selected side's minus or plus button. PS provides Home on the right and Mute provides Capture on the left. For motion, the controller represents a Joy-Con held sideways with the rail facing away from you.
+
+Based on the [original experiment and AlexIII's playtest](https://github.com/ndeadly/MissionControl/issues/561) and [AlexIII's horizontal mapping](https://github.com/AlexIII/MissionControl-id-as-joycon).
+
 ### Features
 
 * Supports all Switch firmware versions.
@@ -89,7 +102,7 @@ Use controllers from other consoles natively on your Nintendo Switch via Bluetoo
 
 ### Installation
 
-Download the [latest release](https://github.com/ndeadly/MissionControl/releases) .zip and extract to the root of your SD card, allowing the folders to merge and overwriting any existing files. Reboot your console to activate the module and you're done!
+For the DualSense Joy-Con build, follow the [fork instructions](#experimental-dualsense-joy-con-mode) above. To return to standard MissionControl, extract the [official release](https://github.com/ndeadly/MissionControl/releases) for your firmware to the SD card root, merge the folders, overwrite the module and reboot.
 
 ***IMPORTANT: 
 Atmosphère >= 1.12.3 is required to run the latest release of Mission Control on firmware 23.6.0+. Using an older Atmosphère version will cause Mission Control to crash or freeze the system on boot.***
@@ -322,7 +335,7 @@ pacman -S switch-libjpeg-turbo
 
 Next, clone the repository to your local machine and switch to the newly cloned directory.
 ```
-git clone --recurse-submodules https://github.com/ndeadly/MissionControl.git
+git clone --recurse-submodules --branch dualsense-joycon https://github.com/DmytroTelish/MissionControl.git
 cd MissionControl
 ```
 

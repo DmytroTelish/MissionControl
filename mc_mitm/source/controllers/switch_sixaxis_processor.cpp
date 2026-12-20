@@ -39,6 +39,10 @@ namespace ams::controller {
     }
 
     void SwitchSixAxisProcessor::SetSensorSleepMode(SwitchImuSensorSleepMode mode) {
+        // Do not integrate time spent asleep or in the raw report format into
+        // the first quaternion sample after the console starts motion input.
+        if (mode != m_mode)
+            m_previous_tick = os::GetSystemTick();
         m_mode = mode;
         std::memset(&m_motion_data, 0, sizeof(m_motion_data));
     }

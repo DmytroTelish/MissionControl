@@ -48,7 +48,6 @@
 namespace ams::controller {
 
     constexpr const char ProControllerName[] = "Pro Controller";
-    constexpr const char LicensedProControllerName[] = "Lic Pro Controller";
     constexpr const char WiiControllerPrefix[] = "Nintendo RVL";
 
     enum ControllerType {
@@ -91,6 +90,8 @@ namespace ams::controller {
     ControllerType Identify(const bluetooth::DevicesSettings *device);
     bool IsAllowedDeviceClass(const bluetooth::DeviceClass *cod);
     bool IsOfficialSwitchControllerName(const std::string& name);
+    const SwitchDeviceInfo &GetEmulatedDeviceInfo(bluetooth::Address address);
+    void CycleDualsenseProfile(bluetooth::Address address);
 
     void AttachHandler(bluetooth::Address address);
     void RemoveHandler(bluetooth::Address address);

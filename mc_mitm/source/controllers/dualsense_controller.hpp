@@ -15,6 +15,7 @@
  */
 #pragma once
 #include "emulated_switch_controller.hpp"
+#include "dualsense_joycon.hpp"
 
 namespace ams::controller {
 
@@ -38,8 +39,6 @@ namespace ams::controller {
         u8 touchpad : 1;
         u8 mute     : 1;
         u8          : 0;
-
-        u8 unk;
     } PACKED;
 
     struct DualsenseRumbleData {
@@ -107,6 +106,7 @@ namespace ams::controller {
         AnalogTriggerType<u8> left_trigger;
         AnalogTriggerType<u8> right_trigger;
     } PACKED;
+    static_assert(sizeof(DualsenseInputReport0x01) == 9);
 
     struct DualsenseInputReport0x31 {
         u8 _unk0;
@@ -116,6 +116,7 @@ namespace ams::controller {
         AnalogTriggerType<u8> right_trigger;
         u8 counter;
         DualsenseButtonData buttons;
+        u8 extra_buttons;
         u32 _unk1;
         s16 vel_x;
         s16 vel_y;
@@ -133,6 +134,7 @@ namespace ams::controller {
         u8 charge_complete : 1;
         u8                 : 0;
     } PACKED;
+    static_assert(offsetof(DualsenseInputReport0x31, vel_x) == 16);
 
     struct DualsenseReportData {
         u8 id;
@@ -153,11 +155,7 @@ namespace ams::controller {
                 {0x054c, 0x0df2}    // Sony Dualsense Edge Controller
             };
 
-            DualsenseController(bluetooth::Address address, HardwareID id) : EmulatedSwitchController(address, id)
-            , m_led_flags(0)
-            , m_lightbar_colour({0, 0, 0})
-            , m_lightbar_brightness(0)
-            , m_rumble_state({0, 0}) { }
+            DualsenseController(bluetooth::Address address, HardwareID id);
 
             virtual Result Initialize() override;
             virtual Result SetVibration(const SwitchMotorData *motor_data) override;
@@ -175,18 +173,20 @@ namespace ams::controller {
             Result GetCalibrationData(DualsenseImuCalibrationData *calibration);
             Result PushRumbleLedState();
 
-            u8 m_feature_flags0;
-            u8 m_feature_flags1;
+            dualsense::ModeSwitch m_mode_switch;
+            std::atomic<bool> m_initialized = false;
+            u8 m_feature_flags0 = 0;
+            u8 m_feature_flags1 = 0;
             u8 m_led_flags;
             RGBColour m_lightbar_colour;
             u8 m_lightbar_brightness;
-            u8 m_rumble_intensity;
-            u8 m_adaptive_trigger_travel;
+            u8 m_rumble_intensity = 0;
+            u8 m_adaptive_trigger_travel = 0;
 
             DualsenseRumbleData m_rumble_state;
 
             DualsenseVersionInfo m_version_info;
-            DualsenseImuCalibrationData m_motion_calibration;
+            DualsenseImuCalibrationData m_motion_calibration{};
     };
 
 }

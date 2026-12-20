@@ -14,6 +14,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "dualsense_controller.hpp"
+#include "controller_management.hpp"
 #include "../mcmitm_config.hpp"
 #include <stratosphere.hpp>
 
@@ -82,6 +83,18 @@ namespace ams::controller {
 
     }
 
+    DualsenseController::DualsenseController(bluetooth::Address address, HardwareID id) : EmulatedSwitchController(address, id)
+    , m_led_flags(0)
+    , m_lightbar_colour({0, 0, 0})
+    , m_lightbar_brightness(0)
+    , m_rumble_state({0, 0}) {
+        m_device_info = GetEmulatedDeviceInfo(address);
+        // The left Joy-Con uses D-pad bits for face buttons. Applying Pro
+        // shortcuts after rotation would turn Minus + a face button into Home.
+        if (m_device_info.device_type != SwitchDevices::ProController.device_type)
+            m_enable_button_combos = false;
+    }
+
     Result DualsenseController::Initialize() {
         R_TRY(this->PushRumbleLedState());
         R_TRY(EmulatedSwitchController::Initialize());
@@ -104,6 +117,7 @@ namespace ams::controller {
             m_trigger_threshold       = (config->misc.analog_trigger_activation_threshold / 100.0f) * (config->misc.dualsense_adaptive_trigger_travel / 100.0f);
         }
 
+        m_initialized = true;
         R_SUCCEED();
     }
 
@@ -150,16 +164,33 @@ namespace ams::controller {
     }
 
     void DualsenseController::ParseInputReport(const u8 *report_buffer, size_t size) {
-        AMS_UNUSED(size);
+        // The report thread may run while Initialize is fetching calibration.
+        if (!size || !m_initialized)
+            return;
         auto report = reinterpret_cast<const DualsenseReportData *>(report_buffer);
 
         switch(report->id) {
             case 0x01:
-                this->MapInputReport0x01(report); break;
-            case 0x31:
-                this->MapInputReport0x31(report); break;
-            default:
+                if (size < 1 + sizeof(DualsenseInputReport0x01))
+                    return;
+                this->MapInputReport0x01(report);
                 break;
+            case 0x31:
+                if (size < 1 + sizeof(DualsenseInputReport0x31))
+                    return;
+                this->MapInputReport0x31(report);
+                break;
+            default:
+                return;
+        }
+
+        if (mitm::GetGlobalConfig()->general.enable_button_combos &&
+            m_mode_switch.Update(m_buttons, os::ConvertToTimeSpan(os::GetSystemTick()).GetMilliSeconds())) {
+            CycleDualsenseProfile(m_address);
+        }
+        if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
+            dualsense::MapHorizontal(m_device_info.device_type == SwitchDevices::JoyConLeft.device_type,
+                                     m_buttons, m_left_stick, m_right_stick);
         }
     }
 
@@ -178,7 +209,7 @@ namespace ams::controller {
             src->input0x01.right_stick.GetYInverted()
         );
 
-        SwitchButtons button_state = m_buttons;
+        SwitchButtons button_state;
         button_state.Assign(SwitchButton::Down,    dpad.IsDown());
         button_state.Assign(SwitchButton::Up,      dpad.IsUp());
         button_state.Assign(SwitchButton::Right,   dpad.IsRight());
@@ -195,7 +226,7 @@ namespace ams::controller {
         button_state.Assign(SwitchButton::Plus,    src->input0x01.buttons.options);
         button_state.Assign(SwitchButton::StickL,  src->input0x01.buttons.L3);
         button_state.Assign(SwitchButton::StickR,  src->input0x01.buttons.R3);
-        button_state.Assign(SwitchButton::Capture, src->input0x01.buttons.mute);
+        // In a simple report this bit belongs to the sequence counter.
         button_state.Assign(SwitchButton::Home,    src->input0x01.buttons.ps);
         m_buttons = button_state;
     }
@@ -219,7 +250,7 @@ namespace ams::controller {
             src->input0x31.right_stick.GetYInverted()
         );
 
-        SwitchButtons button_state = m_buttons;
+        SwitchButtons button_state;
         button_state.Assign(SwitchButton::Down,    dpad.IsDown());
         button_state.Assign(SwitchButton::Up,      dpad.IsUp());
         button_state.Assign(SwitchButton::Right,   dpad.IsRight());
@@ -258,6 +289,9 @@ namespace ams::controller {
         }
         m_buttons = button_state;
 
+        if (!m_enable_motion || !m_motion_calibration.gyro.speed_max)
+            return;
+
         utils::Vec3d<float> accel = {
             .x = -src->input0x31.acc_z / float(m_motion_calibration.acc.z_max),
             .y = -src->input0x31.acc_x / float(m_motion_calibration.acc.x_max),
@@ -270,6 +304,11 @@ namespace ams::controller {
             .z =  (src->input0x31.vel_y - m_motion_calibration.gyro.yaw_bias)   / (float(m_motion_calibration.gyro.yaw_max   - m_motion_calibration.gyro.yaw_bias)   / m_motion_calibration.gyro.speed_max)
         };
 
+        if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
+            const bool left = m_device_info.device_type == SwitchDevices::JoyConLeft.device_type;
+            accel = dualsense::RotateMotion(accel, left);
+            gyro = dualsense::RotateMotion(gyro, left);
+        }
         m_sixaxis_processor.Update(accel, gyro);
     }
 
