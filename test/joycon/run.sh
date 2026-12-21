@@ -8,3 +8,6 @@ src=mc_mitm/source/controllers
 "${CXX:-c++}" -std=c++23 -Itest/joycon -I"$src" test/joycon/check.cpp \
     "$src/switch_sixaxis_processor.cpp" -o "$out/check"
 "$out/check"
+"${CXX:-c++}" -std=c++23 test/joycon/tilt.cpp -o "$out/tilt"
+"$out/tilt"
+echo 'Passed Motion Check zero, tilt, peak, hold and recenter tests'

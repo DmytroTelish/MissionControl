@@ -1,0 +1,30 @@
+name: Build Motion Check
+
+on:
+  push:
+    branches: [motion-check]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build pinned libnx and Motion Check
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init --recursive lib/libnx
+          make -C lib/libnx/nx -j4 install
+          make -C motion-check
+          sha256sum motion-check/MotionCheck.nro
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: motion-check/MotionCheck.nro
+          archive: false
+          if-no-files-found: error
