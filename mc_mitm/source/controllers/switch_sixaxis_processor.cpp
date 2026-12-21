@@ -14,7 +14,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "switch_sixaxis_processor.hpp"
-#include "joycon.hpp"
 
 namespace ams::controller {
 
@@ -32,6 +31,13 @@ namespace ams::controller {
         constexpr float GyroSensitivities[] = { BaseGyroSensitivity / 8, BaseGyroSensitivity / 4, BaseGyroSensitivity / 2, BaseGyroSensitivity };
         constexpr float AccelSensitivities[] = { BaseAccelSensitivity, BaseAccelSensitivity / 2, BaseAccelSensitivity / 4, BaseAccelSensitivity * 2};
 
+    }
+
+    bool SwitchSixAxisProcessor::SelectGrip(SwitchButtons buttons) {
+        if (!IsGripShortcut(buttons))
+            return false;
+        m_grip = joycon::IsUprightShortcut(buttons) ? joycon::MotionGrip::Upright : joycon::MotionGrip::Sideways;
+        return true;
     }
 
     void SwitchSixAxisProcessor::Configure(AccelSensitivity accel_sensitivity, GyroSensitivity gyro_sensitivity) {
@@ -59,8 +65,10 @@ namespace ams::controller {
     void SwitchSixAxisProcessor::Update(Vec3d accel, Vec3d gyro) {
         const bool left = m_device_type == SwitchDevices::JoyConLeft.device_type;
         if (left || m_device_type == SwitchDevices::JoyConRight.device_type) {
-            accel = joycon::RotateMotion(accel, left);
-            gyro = joycon::RotateMotion(gyro, left);
+            // Leave the D-pad available on drivers that never supply motion.
+            m_has_joycon_motion = true;
+            accel = joycon::RotateMotion(accel, left, m_grip);
+            gyro = joycon::RotateMotion(gyro, left, m_grip);
         }
 
         switch (m_mode) {

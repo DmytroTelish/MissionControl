@@ -16,7 +16,7 @@
 #pragma once
 #include <stratosphere.hpp>
 #include "switch_sixaxis_types.hpp"
-#include "switch_device_info.hpp"
+#include "joycon.hpp"
 
 namespace ams::controller {
 
@@ -31,6 +31,8 @@ namespace ams::controller {
 
         private:
             const u8 m_device_type;
+            joycon::MotionGrip m_grip = joycon::MotionGrip::Sideways;
+            bool m_has_joycon_motion = false;
             SwitchImuSensorSleepMode m_mode;
             AccelSensitivity m_accel_sensitivity;
             GyroSensitivity m_gyro_sensitivity;
@@ -58,6 +60,11 @@ namespace ams::controller {
             }
 
         public:
+            constexpr bool IsGripShortcut(SwitchButtons buttons) const {
+                return m_has_joycon_motion && (joycon::IsUprightShortcut(buttons) || joycon::IsSidewaysShortcut(buttons));
+            }
+
+            bool SelectGrip(SwitchButtons buttons);
             void Configure(AccelSensitivity accel_sensitivity, GyroSensitivity gyro_sensitivity);
             void SetSensorSleepMode(SwitchImuSensorSleepMode mode);
             void Reset();

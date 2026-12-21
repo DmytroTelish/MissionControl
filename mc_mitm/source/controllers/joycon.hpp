@@ -47,12 +47,30 @@ namespace ams::controller::joycon {
             }
     };
 
-    // Orient calibrated vectors before the standard or dscale encoder sees them.
-    // The right Joy-Con also reverses the vertical sensor axis.
-    constexpr utils::Vec3d<float> RotateMotion(utils::Vec3d<float> sample, bool left) {
+    enum class MotionGrip : u8 { Sideways, Upright };
+
+    constexpr auto GripShoulders = SwitchButton::L | SwitchButton::R;
+
+    // Some drivers map their D-pad directly to the stick.
+    constexpr bool IsUprightShortcut(SwitchButtons buttons) {
+        return buttons == (GripShoulders | SwitchButton::Up) || buttons == (GripShoulders | SwitchButton::Plus);
+    }
+
+    constexpr bool IsSidewaysShortcut(SwitchButtons buttons) {
+        return buttons == (GripShoulders | SwitchButton::Right) || buttons == (GripShoulders | SwitchButton::Minus);
+    }
+
+    // Pro and upright left share a frame. The right IMU reverses Y and Z.
+    // Keep the sideways frame for games that expect the rail facing forward.
+    constexpr utils::Vec3d<float> RotateMotion(utils::Vec3d<float> v, bool left, MotionGrip grip) {
+        if (grip == MotionGrip::Upright) {
+            if (left)
+                return v;
+            return {v.x, -v.y, -v.z};
+        }
         if (left)
-            return {sample.y, -sample.x, sample.z};
-        return {-sample.y, -sample.x, -sample.z};
+            return {v.y, -v.x, v.z};
+        return {-v.y, -v.x, -v.z};
     }
 
     constexpr void MapHorizontal(bool left, SwitchButtons &buttons, SwitchAnalogStick &left_stick, SwitchAnalogStick &right_stick) {

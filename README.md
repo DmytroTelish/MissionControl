@@ -25,6 +25,14 @@ This fork adds sideways single Joy-Con input to every controller driver that Mis
 
 Hold your controller as usual. The left stick or D-pad moves, face buttons keep their positions, ZL and ZR operate the two outer shoulder buttons, and either Minus or Plus operates the selected side's menu button. Home is available on the right and Capture on the left. Motion represents a sideways Joy-Con with its rail facing away from you. Only the buttons and sensors supported by your device and its MissionControl driver are available. A controller without motion input cannot play motion-only minigames. Specialized devices such as the Balance Board may lack the buttons to join or play.
 
+#### Change the motion grip
+
+For games that ask you to hold a Joy-Con upright, keep holding your gamepad normally. In either Joy-Con profile, hold **L + R** (L1 + R1 on DualSense) and tap **D-pad Up** for upright motion. Tap **D-pad Right** with the same shoulders held to go back to sideways motion. Release the buttons before starting the minigame or setting its neutral position.
+
+If your D-pad acts as a stick, hold **L + R** and tap **Plus** for upright or **Minus** for sideways. Release the third button first.
+
+This rotates both acceleration and gyro input. The stick and button layout stays the same. Each controller starts sideways on connection. These shortcuts require a driver sending motion samples, `enable_motion=true` and `enable_button_combos=true`.
+
 #### Choose a starting side without a shortcut
 
 Controllers start in Pro mode unless configured. To choose a default for a particular controller, connect it once, then use its 12-digit folder name from `config/MissionControl/controllers/` as the key in `config/MissionControl/missioncontrol.ini`. Add one line per controller under `[joycon]`. Replace the example with your folder name and choose `left` or `right`.

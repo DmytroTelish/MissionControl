@@ -58,8 +58,11 @@ namespace ams::controller {
     }
 
     size_t EmulatedSwitchController::FillInputReport(u8 *report_buffer, size_t size) {
-        if (m_enable_button_combos && m_mode_switch.Update(m_buttons, os::ConvertToTimeSpan(os::GetSystemTick()).GetMilliSeconds())) {
-            CycleEmulatedProfile(m_address);
+        if (m_enable_button_combos) {
+            if (m_mode_switch.Update(m_buttons, os::ConvertToTimeSpan(os::GetSystemTick()).GetMilliSeconds()))
+                CycleEmulatedProfile(m_address);
+            if (m_enable_motion)
+                m_sixaxis_processor.SelectGrip(m_buttons);
         }
 
         switch (m_input_report_mode) {
@@ -81,6 +84,9 @@ namespace ams::controller {
         // Pro coordinates and project a copy for every stream and reply.
         ReportControls controls{m_buttons, m_left_stick, m_right_stick};
         if (m_device_info.device_type != SwitchDevices::ProController.device_type) {
+            if (m_enable_motion && m_enable_button_combos && m_sixaxis_processor.IsGripShortcut(controls.buttons)) {
+                controls.buttons = joycon::GripShoulders;
+            }
             joycon::MapHorizontal(m_device_info.device_type == SwitchDevices::JoyConLeft.device_type,
                                   controls.buttons, controls.left, controls.right);
         } else if (apply_combos) {
