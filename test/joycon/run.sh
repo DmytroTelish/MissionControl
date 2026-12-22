@@ -11,3 +11,6 @@ src=mc_mitm/source/controllers
 "${CXX:-c++}" -std=c++23 test/joycon/tilt.cpp -o "$out/tilt"
 "$out/tilt"
 echo 'Passed Motion Check zero, tilt, peak, hold and recenter tests'
+"${CXX:-c++}" -std=c++20 test/joycon/hold.cpp -o "$out/hold"
+"$out/hold"
+echo 'Passed guided test angles, timing, gyro scale, gaps, stale samples and hold spread'
